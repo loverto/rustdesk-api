@@ -23,11 +23,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Verify unchanged API source
         run: |
           go version
-          git diff --exit-code HEAD^ HEAD -- . ':!.github/workflows/api-unit-validation.yml'
+          git diff --exit-code 222792419f8b55c17b36bf5f423ec5ed7a53e2c4 HEAD -- . ':!.github/workflows/api-unit-validation.yml'
+      - name: Download declared modules and verify checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(go env GOSUMDB)" != off
+          go mod download all
+          go mod verify
+          git diff --exit-code -- go.mod
       - name: Run existing local API helper unit tests
         shell: bash
         run: |
