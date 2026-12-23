@@ -47,5 +47,5 @@ jobs:
           outcomes = [e for e in events if e.get("Test") and "/" not in e["Test"] and e.get("Action") in {"pass", "fail", "skip"}]
           summary = {k:sum(e["Action"] == k for e in outcomes) for k in ("pass","fail","skip")}
           print(summary)
-          assert summary == {"pass":20,"fail":0,"skip":0}, summary
+          assert summary == {"pass":23,"fail":0,"skip":0}, summary
           PY
