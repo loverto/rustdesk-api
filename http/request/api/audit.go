@@ -8,6 +8,7 @@ import (
 )
 
 type AuditConnForm struct {
+	Nonce string `json:"nonce"`
 	Action    string   `json:"action"`
 	ConnId    int64    `json:"conn_id"`
 	Id        string   `json:"id"`
@@ -42,6 +43,7 @@ func (a *AuditConnForm) ToAuditConn() *model.AuditConn {
 }
 
 type AuditFileForm struct {
+	Nonce string `json:"nonce"`
 	Id     string `json:"id"`
 	Info   string `json:"info"`
 	IsFile bool   `json:"is_file"`
