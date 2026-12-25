@@ -87,15 +87,24 @@ func (us *UserService) InfoByAccessToken(token string) (*model.User, *model.User
 
 // GenerateToken 生成token
 func (us *UserService) GenerateToken(u *model.User) string {
-	if len(Jwt.Key) > 0 {
-		return Jwt.GenerateToken(u.Id)
-	}
-	return utils.Md5(u.Username + time.Now().String())
+    if Jwt == nil || u == nil || u.Id == 0 {
+        return ""
+    }
+    if len(Jwt.Key) > 0 {
+        return Jwt.GenerateToken(u.Id)
+    }
+    token, err := newOpaqueAccessToken()
+    if err != nil {
+        return ""
+    }
+    return token
 }
 
 // Login 登录
 func (us *UserService) Login(u *model.User, llog *model.LoginLog) *model.UserToken {
+    if DB == nil || llog == nil { return nil }
 	token := us.GenerateToken(u)
+    if token == "" { return nil }
 	ut := &model.UserToken{
 		UserId:     u.Id,
 		Token:      token,
@@ -103,7 +112,7 @@ func (us *UserService) Login(u *model.User, llog *model.LoginLog) *model.UserTok
 		DeviceId:   llog.DeviceId,
 		ExpiredAt:  us.UserTokenExpireTimestamp(),
 	}
-	DB.Create(ut)
+    if err := DB.Create(ut).Error; err != nil { return nil }
 	llog.UserTokenId = ut.UserId
 	DB.Create(llog)
 	if llog.Uuid != "" {
