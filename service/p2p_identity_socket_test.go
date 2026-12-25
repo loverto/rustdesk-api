@@ -15,7 +15,11 @@ import (
 
 func TestP2PIdentitySocketLocalOnlyRoundTrip(t *testing.T) {
     f:=newP2PIdentityFixture(t)
-    path:=filepath.Join(t.TempDir(),"identity.sock")
+    dir:=t.TempDir()
+    if err:=os.Chmod(dir,0700);err!=nil{t.Fatal(err)}
+    dir,err:=filepath.EvalSymlinks(dir)
+    if err!=nil{t.Fatal(err)}
+    path:=filepath.Join(dir,"identity.sock")
     s,err:=NewLocalP2PIdentityServer(path,f.db,f.key)
     if err!=nil {t.Fatal(err)}
     done:=make(chan error,1)
@@ -65,7 +69,9 @@ func TestP2PIdentitySocketUnapprovedInputDenied(t *testing.T){
 
 func TestP2PIdentitySocketExistingPathPreserved(t *testing.T){
     f:=newP2PIdentityFixture(t)
-    path:=filepath.Join(t.TempDir(),"identity.sock")
+    dir:=t.TempDir()
+    if err:=os.Chmod(dir,0700);err!=nil{t.Fatal(err)}
+    path:=filepath.Join(dir,"identity.sock")
     if err:=os.WriteFile(path,[]byte("synthetic existing file"),0600);err!=nil{t.Fatal(err)}
     if _,err:=NewLocalP2PIdentityServer(path,f.db,f.key);err==nil{t.Fatal("existing file replaced")}
     value,err:=os.ReadFile(path)
