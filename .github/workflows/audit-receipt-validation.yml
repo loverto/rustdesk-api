@@ -1,7 +1,7 @@
-name: Audit receipt compatibility
+name: Stock client P2P identity and audit compatibility
 'on':
   push:
-    branches: [audit-receipt-compat-review-20261226]
+    branches: [p2p-identity-review-20261226]
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,6 +50,18 @@ jobs:
           events = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
           results = [e for e in events if e.get("Test") and "/" not in e["Test"] and e.get("Action") in {"pass", "fail", "skip"}]
           summary = {k:sum(e["Action"] == k for e in results) for k in ("pass", "fail", "skip")}
+          print(summary)
+          assert summary == {"pass":8,"fail":0,"skip":0}, summary
+          PY
+      - name: Verify existing-client identity resolver
+        run: |
+          set -euo pipefail
+          go test -mod=readonly -count=1 -json -run '^TestP2PIdentity' ./service | tee "$RUNNER_TEMP/p2p-identity.jsonl"
+          python3 - "$RUNNER_TEMP/p2p-identity.jsonl" <<'PY'
+          import json, sys
+          events = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
+          results = [e for e in events if e.get("Test") and "/" not in e["Test"] and e.get("Action") in {"pass", "fail", "skip"}]
+          summary = {k:sum(e["Action"] == k for e in results) for k in ("pass","fail","skip")}
           print(summary)
           assert summary == {"pass":8,"fail":0,"skip":0}, summary
           PY
