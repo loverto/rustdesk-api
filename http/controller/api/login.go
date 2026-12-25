@@ -83,6 +83,10 @@ func (l *Login) Login(c *gin.Context) {
 		Type:     model.LoginLogTypeAccount,
 		Platform: f.DeviceInfo.Os,
 	})
+    if ut == nil || ut.Token == "" {
+        response.Error(c, response.TranslateMsg(c, "LoginFailed"))
+        return
+    }
 
 	c.JSON(http.StatusOK, apiResp.LoginRes{
 		AccessToken: ut.Token,
