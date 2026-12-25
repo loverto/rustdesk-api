@@ -4,6 +4,7 @@ import (
     "context"
     "errors"
     "path/filepath"
+    "strings"
     "testing"
     "time"
 
@@ -141,4 +142,41 @@ func TestP2PIdentityClaimsMustMatchStoredAccount(t *testing.T) {
     f:=newP2PIdentityFixture(t)
     if err:=f.db.Model(&model.UserToken{}).Where("user_id = ?",f.user).Update("user_id",uint(999)).Error;err!=nil {t.Fatal(err)}
     requireP2PDenied(t,f)
+}
+
+func TestP2PIdentityStrongOpaqueBinding(t *testing.T) {
+    f:=newP2PIdentityFixture(t)
+    token,err:=newOpaqueAccessToken()
+    if err!=nil { t.Fatal(err) }
+    if err:=f.db.Model(&model.UserToken{}).Where("user_id = ?",f.user).Update("token",token).Error;err!=nil {t.Fatal(err)}
+    f.key=nil
+    f.token=token
+    if got,err:=f.resolve();err!=nil || got.DeviceID!="synthetic-device" || got.UserID!=f.user {t.Fatal("registered opaque token did not resolve")}
+}
+
+func TestP2PIdentityLegacyOpaqueDeniedOnlyForNewDirectMode(t *testing.T) {
+    f:=newP2PIdentityFixture(t)
+    f.key=nil
+    f.token="synthetic-legacy-format"
+    if err:=f.db.Model(&model.UserToken{}).Where("user_id = ?",f.user).Update("token",f.token).Error;err!=nil {t.Fatal(err)}
+    requireP2PDenied(t,f)
+    var existing int64
+    if err:=f.db.Model(&model.UserToken{}).Where("token = ?",f.token).Count(&existing).Error;err!=nil || existing!=1 {t.Fatal("legacy token record was modified")}
+}
+
+func TestP2PIdentityStrongFormatAloneDoesNotAuthorize(t *testing.T) {
+    f:=newP2PIdentityFixture(t)
+    f.key=nil
+    token,err:=newOpaqueAccessToken()
+    if err!=nil {t.Fatal(err)}
+    f.token=token
+    requireP2PDenied(t,f)
+}
+
+func TestP2PIdentityOpaqueTokenEntropyAndFailure(t *testing.T) {
+    a,err:=newOpaqueAccessToken()
+    if err!=nil || !hasStrongOpaqueFormat(a) {t.Fatal("strong token unavailable")}
+    b,err:=newOpaqueAccessToken()
+    if err!=nil || !hasStrongOpaqueFormat(b) || a==b {t.Fatal("strong token uniqueness check failed")}
+    if token,err:=issueOpaqueAccessToken(strings.NewReader("short"));err==nil || token!="" {t.Fatal("random source failure must not issue token")}
 }
