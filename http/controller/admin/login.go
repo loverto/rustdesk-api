@@ -94,6 +94,10 @@ func (ct *Login) Login(c *gin.Context) {
 		Type:     model.LoginLogTypeAccount,
 		Platform: f.Platform,
 	})
+    if ut == nil || ut.Token == "" {
+        response.Fail(c, 101, response.TranslateMsg(c, "LoginFailed"))
+        return
+    }
 
 	// 登录成功，清除登录限制
 	loginLimiter.RemoveAttempts(clientIp)
