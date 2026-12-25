@@ -285,6 +285,11 @@ func DatabaseAutoUpdate() {
 		}
 	}
 
+    // Isolated additive migration: existing audit records and general schema
+    // version remain unchanged. Refuse startup if receipts cannot be stored.
+    if err := db.AutoMigrate(&model.AuditReceipt{}); err != nil {
+        global.Logger.Fatal("audit receipt migration failed")
+    }
 }
 func Migrate(version uint) {
 	global.Logger.Info("Migrating....", version)
