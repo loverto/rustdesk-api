@@ -22,7 +22,7 @@ type P2PDeviceIdentity struct {
     DeviceUUID string
 }
 
-// ResolveP2PDeviceIdentity uses the stock client's existing signed login
+// ResolveP2PDeviceIdentity uses the stock client's existing signed or newly issued opaque login
 // token and the management API's existing login-to-device binding. Unlike
 // a user-only JWT check, it refuses ambiguous, revoked, expired, disabled,
 // unregistered, or reassigned identities. It does not prove endpoint or
@@ -31,17 +31,25 @@ func ResolveP2PDeviceIdentity(
     ctx context.Context, db *gorm.DB, signingKey []byte, token string, now time.Time,
 ) (P2PDeviceIdentity, error) {
     var identity P2PDeviceIdentity
-    if db == nil || len(signingKey) == 0 || token == "" || len(token) > 4096 {
+    if db == nil || token == "" || len(token) > 4096 {
         return identity, ErrP2PIdentityDenied
     }
 
-    claims := &appjwt.UserClaims{}
-    parsed, err := jwtv5.ParseWithClaims(token, claims, func(_ *jwtv5.Token) (interface{}, error) {
-        return signingKey, nil
-    }, jwtv5.WithValidMethods([]string{"HS256"}),
-       jwtv5.WithExpirationRequired(),
-       jwtv5.WithTimeFunc(func() time.Time { return now }))
-    if err != nil || parsed == nil || !parsed.Valid || claims.UserId == 0 {
+    var signedAccount uint
+    if len(signingKey) > 0 {
+        claims := &appjwt.UserClaims{}
+        parsed, err := jwtv5.ParseWithClaims(token, claims, func(_ *jwtv5.Token) (interface{}, error) {
+            return signingKey, nil
+        }, jwtv5.WithValidMethods([]string{"HS256"}),
+           jwtv5.WithExpirationRequired(),
+           jwtv5.WithTimeFunc(func() time.Time { return now }))
+        if err != nil || parsed == nil || !parsed.Valid || claims.UserId == 0 {
+            return identity, ErrP2PIdentityDenied
+        }
+        signedAccount = claims.UserId
+    } else if !hasStrongOpaqueFormat(token) {
+        // Legacy opaque tokens keep their existing login/relay behavior.
+        // Only the newer high-entropy format can opt into this resolver.
         return identity, ErrP2PIdentityDenied
     }
 
@@ -51,7 +59,7 @@ func ResolveP2PDeviceIdentity(
         DeviceUuid string `gorm:"column:device_uuid"`
     }
 
-    err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+    err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
         var matches []binding
         result := tx.Model(&model.UserToken{}).
             Distinct("user_id", "device_id", "device_uuid").
@@ -61,7 +69,7 @@ func ResolveP2PDeviceIdentity(
             return ErrP2PIdentityDenied
         }
         b := matches[0]
-        if b.UserId != claims.UserId || b.DeviceId == "" || b.DeviceUuid == "" {
+        if b.UserId == 0 || (signedAccount != 0 && b.UserId != signedAccount) || b.DeviceId == "" || b.DeviceUuid == "" {
             return ErrP2PIdentityDenied
         }
 
