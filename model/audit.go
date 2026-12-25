@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 const (
 	AuditActionNew   = "new"
 	AuditActionClose = "close"
@@ -43,4 +45,13 @@ type AuditFile struct {
 type AuditFileList struct {
 	AuditFiles []*AuditFile `json:"list"`
 	Pagination
+}
+
+/* AuditReceipt records a successfully committed client audit event. The
+   receipt and its corresponding audit mutation commit in one transaction.
+   Only digests are retained; the original record remains in the audit table. */
+type AuditReceipt struct {
+    Key string `gorm:"primaryKey;size:64" json:"-"`
+    PayloadHash string `gorm:"size:64;not null" json:"-"`
+    CreatedAt time.Time
 }
