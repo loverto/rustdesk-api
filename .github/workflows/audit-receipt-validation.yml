@@ -5,6 +5,9 @@ name: Stock client P2P identity and audit compatibility
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: p2p-identity-review-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   audit:
     strategy:
@@ -63,7 +66,7 @@ jobs:
           results = [e for e in events if e.get("Test") and "/" not in e["Test"] and e.get("Action") in {"pass", "fail", "skip"}]
           summary = {k:sum(e["Action"] == k for e in results) for k in ("pass","fail","skip")}
           print(summary)
-          assert summary == {"pass":8,"fail":0,"skip":0}, summary
+          assert summary == {"pass":12,"fail":0,"skip":0}, summary
           PY
       - name: Compile service and migration entry point
         run: go build -mod=readonly -o "$RUNNER_TEMP/rustdesk-api" ./cmd
